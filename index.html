@@ -67,6 +67,7 @@ function drawWorld(){const camX=Math.max(0,Math.min(WORLD_W*TILE-W,player.x-W/2)
   drawPerson(player.x,player.y,'#4e72ad',player.dir,'');
   ctx.restore();
 }
+function drawFlower(x,y,color){ctx.fillStyle='#427846';ctx.fillRect(x+14,y+17,3,13);ctx.fillStyle=color;ctx.beginPath();ctx.arc(x+15,y+13,4,0,Math.PI*2);ctx.arc(x+10,y+16,3,0,Math.PI*2);ctx.arc(x+20,y+16,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f6c84b';ctx.fillRect(x+14,y+12,3,3)}
 function drawTree(x,y){ctx.fillStyle='#735436';ctx.fillRect(x+12,y+19,8,13);ctx.fillStyle='#4d7a43';ctx.beginPath();ctx.arc(x+16,y+12,14,0,7);ctx.fill();ctx.fillStyle='#65a04f';ctx.beginPath();ctx.arc(x+11,y+9,8,0,7);ctx.arc(x+21,y+9,8,0,7);ctx.fill()}
 function drawHouse(x,y,roof,trim){rect(x,y+15,96,55,'#d9b97c');rect(x+8,y+23,18,18,'#7db4b8');rect(x+70,y+23,18,18,'#7db4b8');rect(x+39,y+43,20,27,trim);ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-8,y+18);ctx.lineTo(x+48,y-10);ctx.lineTo(x+104,y+18);ctx.closePath();ctx.fill();rect(x+2,y+17,92,7,trim)}
 function drawPerson(x,y,color,dir,name){rect(x+8,y+26,16,13,'#3f4c43');rect(x+10,y+10,12,18,color);ctx.fillStyle='#e9c49d';ctx.fillRect(x+9,y+2,14,10);ctx.fillStyle='#3b3028';ctx.fillRect(x+8,y,16,4);if(dir=='down'){ctx.fillStyle='#262626';ctx.fillRect(x+12,y+6,2,2);ctx.fillRect(x+18,y+6,2,2)}if(name)drawName(name,x,y-15)}
@@ -88,7 +89,7 @@ let last=performance.now();function loop(t){let dt=Math.min(.033,(t-last)/1000);
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){e.preventDefault();interact()}});addEventListener('keyup',e=>keys[e.code]=false);
 document.getElementById('start').onclick=()=>{started=true;document.getElementById('title').style.display='none';showDialogue('Welcome to Mossrest! Speak to the Elder in the village center.','May');setTimeout(()=>closeDialogue(),2500);if(matchMedia('(pointer: coarse)').matches){document.getElementById('controls').style.display='block';document.getElementById('action').style.display='block'}};
 document.getElementById('action').onclick=interact;
-['up','down','left','right'].forEach(k=>{const el=document.getElementById(k);el.addEventListener('pointerdown',e=>{e.prevent();keys[k]=true});el.addEventListener('pointerup',()=>keys[k]=false);el.addEventListener('pointerleave',()=>keys[k]=false)});
+['up','down','left','right'].forEach(k=>{const el=document.getElementById(k);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});el.addEventListener('pointerup',()=>keys[k]=false);el.addEventListener('pointerleave',()=>keys[k]=false)});
 </script>
 </body>
 </html>
