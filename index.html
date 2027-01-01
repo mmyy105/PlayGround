@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Verdant Quest</title>
+  <style>
+    :root { --ink:#172514; --cream:#fff8dc; --gold:#f6c84b; --green:#315b35; }
+    * { box-sizing:border-box; }
+    body { margin:0; overflow:hidden; background:#8dc7e8; color:var(--ink); font-family:Arial Rounded MT Bold, Trebuchet MS, sans-serif; }
+    canvas { image-rendering:pixelated; display:block; }
+    #game { position:fixed; inset:0; }
+    #hud { position:fixed; left:16px; right:16px; top:12px; display:flex; justify-content:space-between; pointer-events:none; z-index:4; }
+    .panel { background:#fff8dccf; border:4px solid #172514; border-radius:12px; box-shadow:4px 4px 0 #17251455; font-weight:900; }
+    #stats { display:flex; gap:14px; align-items:center; height:46px; padding:7px 12px; }
+    .badge { display:flex; align-items:center; gap:6px; }
+    .orb { width:18px; height:18px; border-radius:50%; background:#e95858; border:3px solid #172514; }
+    #quest { max-width:330px; padding:9px 12px; font-size:14px; line-height:16px; text-align:right; }
+    #dialogue { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); width:min(760px, calc(100vw - 28px)); min-height:112px; background:var(--cream); border:5px solid var(--ink); border-radius:14px; padding:16px 20px; font-size:18px; line-height:25px; font-weight:800; z-index:8; box-shadow:6px 6px 0 #17251455; display:none; }
+    #dialogue small { display:block; margin-top:8px; color:#62705b; }
+    #controls { position:fixed; z-index:6; bottom:18px; left:18px; width:150px; height:150px; display:none; }
+    .dpad { position:absolute; width:50px; height:50px; border:3px solid #172514; border-radius:10px; background:#fff8dcbf; font-size:24px; font-weight:900; color:#172514; touch-action:none; }
+    #up{left:50px;top:0} #down{left:50px;bottom:0} #left{left:0;top:50px} #right{right:0;top:50px}
+    #action { position:fixed; z-index:7; right:28px; bottom:42px; width:76px; height:76px; border-radius:50%; border:4px solid #172514; background:#f6c84bdf; color:#172514; font-weight:900; font-size:17px; display:none; touch-action:none; }
+    #title { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#9edfc4,#75b9d5); }
+    .card { width:min(560px,calc(100vw - 32px)); text-align:center; background:var(--cream); border:6px solid var(--ink); border-radius:22px; padding:24px 28px 28px; box-shadow:10px 10px 0 #17251455; }
+    .logo { margin:0 0 8px; font-size:56px; letter-spacing:-3px; line-height:.95; color:#315b35; text-shadow:3px 3px 0 #f6c84b; }
+    .subtitle { margin:8px 0 20px; font-weight:900; color:#62705b; }
+    #start { border:4px solid var(--ink); border-radius:12px; background:#efbd42; padding:13px 38px; font-size:20px; font-weight:900; color:var(--ink); cursor:pointer; box-shadow:4px 4px 0 #172514; }
+    #start:active { transform:translate(3px,3px); box-shadow:1px 1px 0 #172514; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"><div id="stats" class="panel"><div class="badge"><span class="orb"></span><span id="balls">5</span></div><div class="badge">🌿 <span id="level">Lv. 5</span></div><div class="badge">⭐ <span id="coins">0</span></div></div><div id="quest" class="panel"><span id="questText">Find the Elder in Mossrest</span></div></div>
+  <div id="dialogue"></div>
+  <div id="controls"><button class="dpad" id="up">▲</button><button class="dpad" id="down">▼</button><button class="dpad" id="left">◀</button><button class="dpad" id="right">▶</button></div>
+  <button id="action">A</button>
+  <div id="title"><div class="card"><h1 class="logo">VERDANT<br>QUEST</h1><p class="subtitle">A tiny creature adventure</p><button id="start">START JOURNEY</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR=1; function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)} addEventListener('resize',resize);resize();
+const TILE=32, WORLD_W=40, WORLD_H=30;
+let keys={},started=false,dialogue=null,coins=0,caught=0,questStage=0;
+const player={x:20*TILE,y:16*TILE,dir:'down',step:0,anim:0};
+const trees=[[4,4],[5,4],[6,4],[7,4],[8,4],[10,4],[11,4],[12,4],[14,4],[15,4],[17,4],[18,4],[20,4],[21,4],[23,4],[24,4],[26,4],[27,4],[29,4],[30,4],[33,4],[34,4],[35,4],[36,4],[4,5],[36,5],[4,6],[36,6],[4,23],[5,23],[6,23],[36,23],[36,24],[36,25],[4,24],[4,25],[4,26],[5,26],[6,26],[7,26],[30,26],[31,26],[32,26],[33,26],[34,26],[35,26],[36,26]];
+const creatures=[{x:12*TILE,y:10*TILE,name:'Pebblit',color:'#68a4bf',caught:false},{x:27*TILE,y:12*TILE,name:'Spriglet',color:'#76a84b',caught:false},{x:30*TILE,y:21*TILE,name:'Emberoo',color:'#df7b55',caught:false},{x:9*TILE,y:20*TILE,name:'Mothkit',color:'#b79ad5',caught:false}];
+const npcs=[{x:21*TILE,y:12*TILE,name:'Elder',dir:'down',color:'#5c8c62',quest:true},{x:34*TILE,y:18*TILE,name:'Ranger',dir:'left',color:'#d59a55',quest:false},{x:15*TILE,y:23*TILE,name:'Shopkeeper',dir:'up',color:'#8b6d55',quest:false}];
+const map=[]; for(let y=0;y<WORLD_H;y++){map[y]=[];for(let x=0;x<WORLD_W;x++){let path=(y>=12&&y<=18)||(x>=17&&x<=24); map[y][x]=path?1:0}}
+function blocked(x,y){let tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);if(tx<1||ty<1||tx>=WORLD_W-1||ty>=WORLD_H-1)return true;if(trees.some(t=>t[0]==tx&&t[1]==ty))return true;return false}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function drawWorld(){const camX=Math.max(0,Math.min(WORLD_W*TILE-W,player.x-W/2)),camY=Math.max(0,Math.min(WORLD_H*TILE-H,player.y-H/2));ctx.save();ctx.translate(-camX,-camY);
+  rect(0,0,WORLD_W*TILE,WORLD_H*TILE,'#91bd62');
+  for(let y=0;y<WORLD_H;y++)for(let x=0;x<WORLD_W;x++){if(map[y][x]){rect(x*TILE,y*TILE,TILE,TILE,(x+y)%2?'#d9c879':'#d3c274');for(let i=0;i<3;i++){let sx=x*TILE+7+i*7,sy=y*TILE+8+(i%2)*13;rect(sx,sy,2,2,'#b7a15e')}}else{if((x*7+y*11)%5===0)rect(x*TILE+8,y*TILE+20,5,3,'#7cab55')}}
+  // river
+  rect(25*TILE,0,3*TILE,WORLD_H*TILE,'#72b9c9');for(let y=0;y<WORLD_H;y++)for(let x=25;x<28;x++) rect(x*TILE+((y*5)%22),y*TILE+10,12,3,'#a4d9d7');
+  // bridge
+  rect(24*TILE,13*TILE,5*TILE,5*TILE,'#c69d61');for(let y=13;y<18;y++)rect(25*TILE,y*TILE,3*TILE,2,'#b68a4e');
+  // house roofs
+  drawHouse(8*TILE,7*TILE,'#c86556','#8b4b46');drawHouse(29*TILE,7*TILE,'#d59a55','#9a653e');
+  // trees
+  trees.forEach(([x,y])=>drawTree(x*TILE,y*TILE));
+  // shrubs / flowers
+  [[2,11],[38,10],[38,11],[2,20],[3,20],[19,8],[20,8],[21,8],[31,23],[32,23],[11,28],[12,28],[13,28]].forEach(([x,y])=>drawFlower(x*TILE,y*TILE,(x+y)%2?'#ffd85a':'#ed90ad'));
+  // NPCs and creatures
+  npcs.forEach(n=>drawPerson(n.x,n.y,n.color,n.dir,n.name));creatures.forEach(c=>{if(!c.caught)drawCreature(c.x,c.y,c.color,c.name)});
+  drawPerson(player.x,player.y,'#4e72ad',player.dir,'');
+  ctx.restore();
+}
+function drawTree(x,y){ctx.fillStyle='#735436';ctx.fillRect(x+12,y+19,8,13);ctx.fillStyle='#4d7a43';ctx.beginPath();ctx.arc(x+16,y+12,14,0,7);ctx.fill();ctx.fillStyle='#65a04f';ctx.beginPath();ctx.arc(x+11,y+9,8,0,7);ctx.arc(x+21,y+9,8,0,7);ctx.fill()}
+function drawHouse(x,y,roof,trim){rect(x,y+15,96,55,'#d9b97c');rect(x+8,y+23,18,18,'#7db4b8');rect(x+70,y+23,18,18,'#7db4b8');rect(x+39,y+43,20,27,trim);ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-8,y+18);ctx.lineTo(x+48,y-10);ctx.lineTo(x+104,y+18);ctx.closePath();ctx.fill();rect(x+2,y+17,92,7,trim)}
+function drawPerson(x,y,color,dir,name){rect(x+8,y+26,16,13,'#3f4c43');rect(x+10,y+10,12,18,color);ctx.fillStyle='#e9c49d';ctx.fillRect(x+9,y+2,14,10);ctx.fillStyle='#3b3028';ctx.fillRect(x+8,y,16,4);if(dir=='down'){ctx.fillStyle='#262626';ctx.fillRect(x+12,y+6,2,2);ctx.fillRect(x+18,y+6,2,2)}if(name)drawName(name,x,y-15)}
+function drawCreature(x,y,color,name){ctx.fillStyle='#4d4d35';ctx.fillRect(x+6,y+28,20,5);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x+16,y+17,15,11,0,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(x+10,y+10,5,5);ctx.fillRect(x+20,y+10,5,5);ctx.fillStyle='#172514';ctx.fillRect(x+12,y+12,2,2);ctx.fillRect(x+21,y+12,2,2);drawName(name,x,y-14)}
+function drawName(name,x,y){ctx.fillStyle='#172514bb';ctx.fillRect(x-8,y,48,16);ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(name,x+16,y+12)}
+function showDialogue(text,name){dialogue={text,name,full:0};document.getElementById('dialogue').style.display='block';renderDialogue()}
+function renderDialogue(){if(!dialogue)return;const d=document.getElementById('dialogue');d.innerHTML=dialogue.name?`<b>${dialogue.name}</b><br>${dialogue.text}<small>Press A or Space to continue</small>`:`${dialogue.text}<small>Press A or Space to continue</small>`}
+function closeDialogue(){document.getElementById('dialogue').style.display='none';dialogue=null}
+function interact(){if(dialogue){closeDialogue();return}
+  let fx=player.x+(player.dir=='left'?-35:player.dir=='right'?35:0),fy=player.y+(player.dir=='up'?-35:player.dir=='down'?35:0);
+  let found=false;
+  creatures.forEach(c=>{if(!c.caught&&Math.hypot(c.x-player.x,c.y-player.y)<45){found=true;let rate=Math.random();if(rate>.35){c.caught=true;caught++;coins+=20;showDialogue(`You caught ${c.name}! It joined your team. <b>+20 stars</b>`,c.name)}else showDialogue(`${c.name} dodged the star orb. Try again!`,c.name)}});
+  if(found)return;
+  npcs.forEach(n=>{if(Math.hypot(n.x-player.x,n.y-player.y)<48){if(n.quest&&questStage===0){questStage=1;showDialogue('The forest crystals are fading. Catch 3 wild creatures and return to me!',n.name)}else if(n.quest&&caught>=3){questStage=2;coins+=50;showDialogue('Wonderful! Mossrest is safe again. +50 stars',n.name)}else if(n.quest){showDialogue(`You have caught ${caught} of 3 wild creatures.`,n.name)}else if(n.name==='Ranger')showDialogue('The bridge is the safest route across the river.',n.name);else showDialogue('Welcome, traveler! Stars are hidden near wild creatures.',n.name)}});
+  if(!found&&dialogue===null)showDialogue('Nothing to interact with here.')
+}
+function update(dt){if(!started||dialogue)return;let dx=0,dy=0;if(keys.ArrowLeft||keys.KeyA||keys.left)dx=-1;if(keys.ArrowRight||keys.KeyD||keys.right)dx=1;if(keys.ArrowUp||keys.KeyW||keys.up)dy=-1;if(keys.ArrowDown||keys.KeyS||keys.down)dy=1;if(dx||dy){if(dx<0)player.dir='left';if(dx>0)player.dir='right';if(dy<0)player.dir='up';if(dy>0)player.dir='down';let nx=player.x+dx*125*dt,ny=player.y+dy*125*dt;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny;player.anim+=dt*10}else player.anim=0}
+let last=performance.now();function loop(t){let dt=Math.min(.033,(t-last)/1000);last=t;update(dt);drawWorld();document.getElementById('coins').textContent=coins;document.getElementById('questText').textContent=questStage===2?'Mossrest restored — explore freely':questStage===1?`Catch creatures: ${caught}/3`:'Find the Elder in Mossrest';requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){e.preventDefault();interact()}});addEventListener('keyup',e=>keys[e.code]=false);
+document.getElementById('start').onclick=()=>{started=true;document.getElementById('title').style.display='none';showDialogue('Welcome to Mossrest! Speak to the Elder in the village center.','May');setTimeout(()=>closeDialogue(),2500);if(matchMedia('(pointer: coarse)').matches){document.getElementById('controls').style.display='block';document.getElementById('action').style.display='block'}};
+document.getElementById('action').onclick=interact;
+['up','down','left','right'].forEach(k=>{const el=document.getElementById(k);el.addEventListener('pointerdown',e=>{e.prevent();keys[k]=true});el.addEventListener('pointerup',()=>keys[k]=false);el.addEventListener('pointerleave',()=>keys[k]=false)});
+</script>
+</body>
+</html>
